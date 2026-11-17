@@ -1,0 +1,26 @@
+# Full fine-tune of whisper-large-v3 (1.55B).
+model: openai/whisper-large-v3
+manifests: data/manifests
+output_dir: runs/large-v3-full
+epochs: 3.0
+lr: 1.5e-5
+batch_size: 8
+grad_accum: 2
+warmup_steps: 1000
+scheduler: linear
+precision: bf16
+gradient_checkpointing: true
+attn_implementation: flash_attention_2
+dataloader_workers: 12
+
+lora: false
+freeze_encoder: false
+
+speed_prob: 0.3
+noise_prob: 0.1
+
+eval_steps: 1000
+save_steps: 1000
+eval_batch_size: 16
+early_stopping_patience: 6
+report_to: wandb

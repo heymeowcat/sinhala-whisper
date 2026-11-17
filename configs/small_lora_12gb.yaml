@@ -1,0 +1,28 @@
+# whisper-small + LoRA. Faster iteration than full fine-tuning, at a small
+# accuracy cost.
+model: openai/whisper-small
+manifests: data/manifests
+output_dir: runs/small-lora
+epochs: 4.0
+lr: 5e-4
+batch_size: 4
+grad_accum: 8
+warmup_steps: 500
+scheduler: linear
+precision: bf16
+gradient_checkpointing: true
+dataloader_workers: 4
+
+lora: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.05
+freeze_encoder: false
+
+speed_prob: 0.3
+noise_prob: 0.1
+
+eval_steps: 1000
+save_steps: 1000
+eval_batch_size: 8
+early_stopping_patience: 4

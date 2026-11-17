@@ -1,0 +1,35 @@
+# Recipe validation on one OpenSLR-52 shard (10,723 train / 249 dev utts).
+# Same hyperparameters as small_full_12gb.yaml; only data size and epochs differ.
+model: openai/whisper-small
+manifests: data/scratch
+output_dir: runs/small-validate
+epochs: 10.0
+lr: 3.0e-5
+batch_size: 4
+grad_accum: 8
+warmup_ratio: 0.06
+scheduler: linear
+weight_decay: 0.01
+precision: bf16
+gradient_checkpointing: false
+dataloader_workers: 6
+worker_threads: 1
+fast_mel: true
+
+lora: false
+freeze_encoder: false
+
+speed_prob: 0.2
+noise_prob: 0.1
+max_audio_s: 30.0
+
+eval_steps: 500
+eval_batch_size: 8
+save_steps: 500
+logging_steps: 25
+generation_max_length: 440
+early_stopping_patience: 3
+
+label_smoothing: 0.0
+seed: 42
+report_to: none

@@ -1,0 +1,28 @@
+# whisper-large-v3-turbo (809M) + LoRA. Four decoder layers instead of 32,
+# so it trains and decodes much faster than large-v3.
+model: openai/whisper-large-v3-turbo
+manifests: data/manifests
+output_dir: runs/turbo-lora
+epochs: 4.0
+lr: 2e-4
+batch_size: 16
+grad_accum: 2
+warmup_steps: 500
+scheduler: linear
+precision: bf16
+gradient_checkpointing: true
+attn_implementation: sdpa
+dataloader_workers: 8
+
+lora: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.05
+
+speed_prob: 0.3
+noise_prob: 0.1
+
+eval_steps: 500
+save_steps: 500
+eval_batch_size: 8
+early_stopping_patience: 6

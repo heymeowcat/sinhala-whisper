@@ -1,0 +1,24 @@
+# Environment and generated files
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Data, weights, outputs
+data/
+runs/
+dist/
+reports/
+runtmp/
+
+# Internal notes and local-only tooling
+docs/
+kaggle/
+configs/profile_*.yaml
+scripts/profile_*.py
+scripts/debug_*.py
+scripts/make_kaggle_bundle.py
+
+# Logs
+*.log
+*.out
