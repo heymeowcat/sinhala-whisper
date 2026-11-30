@@ -134,6 +134,9 @@ def build_compute_metrics(processor):
     def compute_metrics(pred) -> dict[str, float]:
         pred_ids = pred.predictions
         label_ids = pred.label_ids
+        # The Trainer pads shorter generations with -100; the tokenizer cannot
+        # decode negative ids, so map them to the pad token.
+        pred_ids = np.where(pred_ids < 0, processor.tokenizer.pad_token_id, pred_ids)
         label_ids = np.where(label_ids == -100, processor.tokenizer.pad_token_id, label_ids)
 
         pred_str = processor.batch_decode(pred_ids, skip_special_tokens=True)
