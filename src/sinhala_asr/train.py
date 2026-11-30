@@ -323,6 +323,10 @@ def run(cfg: TrainConfig) -> None:
     model.generation_config.task = cfg.task
     model.generation_config.suppress_tokens = []
     model.generation_config.begin_suppress_tokens = []
+    # Timestamp prediction gives generation a stopping point. Without it an
+    # undertrained model loops on the last token instead of emitting EOS,
+    # which inflates eval WER by hundreds of points.
+    model.generation_config.return_timestamps = True
 
     # SpecAugment: the one augmentation that is essentially free. Keep it mild
     # for low-resource fine-tuning.
@@ -429,10 +433,15 @@ def run(cfg: TrainConfig) -> None:
     )
 
     callbacks = [
-        EarlyStoppingCallback(early_stopping_patience=cfg.early_stopping_patience),
         EpochSeedCallback(train_ds),
         ProcessorSaveCallback(processor),
     ]
+    # Patience 0 disables early stopping so the full schedule always runs;
+    # load_best_model_at_end still keeps the best checkpoint.
+    if cfg.early_stopping_patience > 0:
+        callbacks.insert(
+            0, EarlyStoppingCallback(early_stopping_patience=cfg.early_stopping_patience)
+        )
     do_profile = str(cfg.extra.get("profile", "")).lower() in {"1", "true", "yes"}
     trainer_cls = Seq2SeqTrainer
     prof: dict[str, list[float]] = {"total": [], "micro": []}

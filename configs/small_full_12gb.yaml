@@ -30,7 +30,7 @@ save_steps: 1000
 save_total_limit: 3
 logging_steps: 50
 generation_max_length: 440
-early_stopping_patience: 3
+early_stopping_patience: 0
 
 label_smoothing: 0.0
 seed: 42
