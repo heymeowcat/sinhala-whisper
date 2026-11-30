@@ -138,7 +138,6 @@ def build_training(cfg: dict, final: dict) -> str:
         f"| Precision | {cfg.get('precision', 'bf16')} autocast, fp32 master weights |\n"
         f"| Augmentation | speed probability {cfg.get('speed_prob', 0)}, "
         f"noise probability {cfg.get('noise_prob', 0)} |\n"
-        f"| Hardware | 1x RTX 5070 12 GB |\n"
         f"| Label normalisation | `canonical_label` (keeps ZWJ/ZWNJ, geminates) |\n"
         f"| Eval normalisation | `normalize_for_eval` (strips punctuation, lowercases Latin) |\n"
         f"| Final train loss | {final.get('train_loss', '—')} |\n"

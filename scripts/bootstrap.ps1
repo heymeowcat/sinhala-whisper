@@ -1,7 +1,7 @@
 # Create a working environment for this repo.
 #
-# Why Python 3.12 and not your system 3.15: PyTorch has no wheels for 3.15 yet,
-# and the RTX 5070 (Blackwell, sm_120) needs a CUDA 12.8+ build of torch.
+# Why Python 3.12 and not your system Python: PyTorch wheels lag the newest
+# interpreter releases, and recent GPUs need a CUDA 12.8+ build of torch.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts/bootstrap.ps1
 #
@@ -11,7 +11,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Write-Host "==> Creating .venv with Python 3.12"
 uv venv --python 3.12 "$root/.venv"
 
-Write-Host "==> Installing PyTorch (CUDA 12.8 / Blackwell)"
+Write-Host "==> Installing PyTorch (CUDA 12.8)"
 uv pip install --python "$root/.venv/Scripts/python.exe" `
     --index-url https://download.pytorch.org/whl/cu128 `
     torch torchaudio

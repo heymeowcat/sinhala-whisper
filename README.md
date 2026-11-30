@@ -11,7 +11,7 @@ published with a frozen, speaker-disjoint benchmark.
 
 ## Setup
 
-Python 3.10-3.12. CUDA 12.8 build of torch for RTX 50-series:
+Python 3.10-3.12. A CUDA 12.8 build of torch is expected:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/bootstrap.ps1
@@ -69,11 +69,10 @@ licence and optional exports into `dist/release/`, then writes the exact
 
 ```
 src/sinhala_asr/   data, training, inference, scoring, evaluation, export
-scripts/           corpus prep, throughput benchmarks, publishing, Kaggle bundle
+scripts/           corpus prep, throughput benchmarks, publishing
 configs/           training configurations
 tests/             smoke test
 templates/         model card template used by scripts/publish.py
-kaggle/            T4 notebook and setup notes
 ```
 
 ## Licences
