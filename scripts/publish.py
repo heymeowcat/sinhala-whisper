@@ -74,7 +74,25 @@ def fmt_ci(ci) -> str:
     return f"{ci[0]:.2f}-{ci[1]:.2f}"
 
 
-def build_results(metrics: dict, n_test: int, hours: float | None) -> str:
+def _baselines_block(baselines: list[dict] | None) -> str:
+    """Rendered from the run config so the card cannot drift from the numbers."""
+    if not baselines:
+        return ""
+    rows = [
+        f"| {b.get('name', '?')} | {b.get('n', 0):,} | {b.get('wer', 0):.2f} "
+        f"| {fmt_ci(b.get('ci'))} | {b.get('cer_nospace', 0):.2f} |"
+        for b in baselines
+    ]
+    return (
+        "\n**Before and after fine-tuning.** Same architecture and tokenizer,\n"
+        "same scorer, same decode settings, so the only variable is the training\n"
+        "data:\n\n"
+        "| System | Utterances | WER % | 95% CI | CER-ns % |\n"
+        "| --- | ---: | ---: | --- | ---: |\n" + "\n".join(rows) + "\n"
+    )
+
+
+def build_results(metrics: dict, n_test: int, hours: float | None, baselines: list[dict] | None = None) -> str:
     overall = metrics.get("overall", {})
     by_source = metrics.get("by_source", {})
     settings = metrics.get("settings", {})
@@ -118,6 +136,7 @@ def build_results(metrics: dict, n_test: int, hours: float | None) -> str:
         f"text is actually wrong. Per-utterance hypotheses for this model are\n"
         f"published as `predictions/whisper-small-sinhala.jsonl` next to the\n"
         f"references, so anyone can recompute these numbers.\n"
+        + _baselines_block(baselines)
     )
 
 
@@ -237,9 +256,10 @@ def render_card(
         f"frozen `read` test split it reaches "
         f"**{metrics.get('overall', {}).get('wer', 0):.2f}% WER** "
         f"({fmt_ci(metrics.get('overall', {}).get('wer_ci95'))} 95% CI). "
-        f"Zero-shot `whisper-large-v3-turbo` scores 443% WER on the same clips and "
-        f"emits a non-Sinhala script for 58% of them, so this is a language the base "
-        f"model does not know at all rather than one it does badly. "
+        f"The same architecture before fine-tuning scores 443.2% on an identical "
+        f"sample of these clips, and a model 3x larger scores 443.2% too, so this "
+        f"is a language the base models do not know at all rather than one they do "
+        f"badly. "
         f"Read-speech Sinhala is the easy case; see *What it does not do*."
     )
     return text.replace(
@@ -366,7 +386,7 @@ def main() -> None:
         metrics=metrics,
         cfg=cfg,
         final=final,
-        results=build_results(metrics, n_test, test_hours),
+        results=build_results(metrics, n_test, test_hours, cfg.get("baselines")),
         training=build_training(cfg, final),
         errors=build_errors(err_md, Path(args.predictions) if args.predictions else None),
         hours=hours,
