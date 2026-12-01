@@ -403,35 +403,6 @@ def main() -> None:
         f"huggingface-cli upload {args.repo} {out.as_posix()} --repo-type model"
         + (" --private" if args.private else "")
     )
-    cmd_file = out / "PUSH.md"
-    cmd_file.write_text(
-        f"""# Publishing `{args.repo}`
-
-This directory is the complete model repo. Nothing was uploaded.
-
-```bash
-# 1. authenticate once, with a *write* token from https://huggingface.co/settings/tokens
-hf auth login
-
-# 2. push
-{push_cmd}
-
-# 3. verify the model card renders and the weights load from the Hub
-python -c "from transformers import pipeline; p = pipeline('automatic-speech-recognition', model='{args.repo}'); print('ok')"
-```
-
-Staged:
-{chr(10).join(f"- {n}" for n in staged)}
-{chr(10).join(f"- {e}" for e in extras)}
-
-Total size: {human_bytes(total)}
-
-Licence: CC-BY-SA-4.0 (see LICENSE). This is required, not decorative: the
-dominant training corpus (OpenSLR-52) is CC-BY-SA-4.0.
-""",
-        encoding="utf-8",
-    )
-
     print(f"[publish] {args.repo}")
     print(f"  weights     {', '.join(n for n in staged if n.endswith(('.safetensors', '.bin')))}")
     print(f"  files       {len(staged)} + README.md + LICENSE")

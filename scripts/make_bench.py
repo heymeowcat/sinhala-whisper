@@ -68,6 +68,114 @@ def build(manifest_dir: Path) -> list[dict]:
     return out
 
 
+def card_body(repo: str, stats: dict, pred_name: str | None) -> str:
+    tracks = stats["tracks"]
+    rows = "\n".join(
+        f"| `{t}` | {v['utterances']:,} | {v['hours']:.2f} | {', '.join(v['sources'])} |"
+        for t, v in tracks.items()
+    )
+    total = sum(v["utterances"] for v in tracks.values())
+    hours = sum(v["hours"] for v in tracks.values())
+    if len(tracks) == 1:
+        split_note = f"This release has a single split, `{next(iter(tracks))}`."
+    else:
+        split_note = (
+            "`all` is the union of the per-track splits and is the split to use\n"
+            "for a single headline number."
+        )
+    predictions = (
+        f"Per-utterance hypotheses for the released `whisper-small-sinhala` model\n"
+        f"are in [`predictions/{pred_name}.jsonl`](predictions/{pred_name}.jsonl):\n"
+        f"one JSON object per utterance with `id`, `source`, `ref` and `hyp` (raw\n"
+        f"text, before normalisation), in the same order as the `read` split.\n"
+        f"Normalising both sides with `normalize_for_eval` and scoring them\n"
+        f"reproduces the number on the model card.\n"
+        if pred_name
+        else ""
+    )
+    return f"""# SinhalaASR-Bench
+
+A frozen Sinhala evaluation set, released so that WER numbers on Sinhala can be
+recomputed instead of taken on trust. The audio is redistributed here with
+per-utterance text and the exact normalisation used for scoring.
+
+{split_note} {total:,} utterances, {hours:.2f} hours.
+
+| Split | Utterances | Hours | Sources |
+| --- | ---: | ---: | --- |
+{rows}
+
+Every row carries `id`, `track`, `source`, `speaker`, `duration`, `text`
+(the corpus transcript), `text_eval` (the transcript after normalisation, i.e.
+exactly what the scorer compares against) and `audio_sha256_1mb` (the first MiB
+of the source file, so a swapped recording is detectable).
+
+## Scoring
+
+Normalisation is `sinhala_asr.text.normalize_for_eval`: NFC, strip punctuation
+and diacritic-only marks, collapse whitespace, lowercase Latin. Sinhala word
+boundaries are inconsistent across annotators, so WER alone overstates errors;
+report CER and whitespace-free CER (`CER-ns`) as well.
+
+```python
+from datasets import load_dataset
+
+ds = load_dataset("{repo}", split="read")
+print(ds[0]["text_eval"], ds[0]["duration"])
+```
+
+{predictions}
+## Licence and attribution
+
+The audio and transcripts come from [OpenSLR-52](https://www.openslr.org/52/)
+(Sinhala read speech), which is licensed CC-BY-SA-4.0; this release is
+therefore CC-BY-SA-4.0 as well. Attribute OpenSLR-52 and keep the same licence
+on redistributions.
+
+Nothing here is a leaderboard. There is no ranked list of systems and no claim
+about which model is best — only the data and the scorer needed to check a
+claim.
+"""
+
+
+def write_card(repo: str, stats: dict, pred_name: str | None) -> None:
+    """Merge our prose into the README that `push_to_hub` generated.
+
+    The generated front matter carries the `configs`/`data_files` mapping the
+    dataset viewer needs; rewriting the body while keeping that block is safer
+    than hand-writing paths that may not match the shards on disk.
+    """
+    import yaml
+    from huggingface_hub import HfApi, hf_hub_download
+
+    meta: dict = {}
+    try:
+        path = hf_hub_download(repo_id=repo, filename="README.md", repo_type="dataset")
+        text = Path(path).read_text(encoding="utf-8")
+        if text.startswith("---"):
+            meta = yaml.safe_load(text.split("---", 2)[1]) or {}
+    except Exception as exc:  # no generated card yet: publish prose anyway
+        print(f"[bench] could not read generated README ({type(exc).__name__})")
+    meta.update(
+        {
+            "pretty_name": "SinhalaASR-Bench",
+            "license": "cc-by-sa-4.0",
+            "language": ["si"],
+            "task_categories": ["automatic-speech-recognition"],
+            "tags": ["speech", "sinhala", "asr", "benchmark"],
+        }
+    )
+    front_matter = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True)
+    card = f"---\n{front_matter}---\n\n{card_body(repo, stats, pred_name)}"
+    HfApi().upload_file(
+        path_or_fileobj=card.encode("utf-8"),
+        path_in_repo="README.md",
+        repo_id=repo,
+        repo_type="dataset",
+    )
+    print("[bench] dataset card -> README.md")
+
+
 def main() -> None:
     from sinhala_asr import configure_stdio
 
@@ -113,8 +221,13 @@ def main() -> None:
         splits[track] = ds
         print(f"  {track:10s} {len(sel):6,} utts  {sum(r['duration'] for r in sel) / 3600:6.2f} h")
 
-    # One pooled split so a leaderboard has a single headline number.
-    splits["all"] = Dataset.from_list(rows, features=features)
+    # One pooled split so a leaderboard has a single headline number. With a
+    # single track it would be a byte-identical copy of that track, doubling
+    # the download for nothing, so only add it when there is something to pool.
+    if len(tracks) > 1:
+        splits["all"] = Dataset.from_list(rows, features=features)
+    else:
+        print("[bench] single track: skipping the duplicate `all` split")
 
     stats = {
         "tracks": {
@@ -136,6 +249,9 @@ def main() -> None:
         local = Path(args.out)
         splits.save_to_disk(str(local))
         (local / "bench_stats.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
+        (local / "README.preview.md").write_text(
+            card_body(args.repo, stats, pred_name), encoding="utf-8"
+        )
         if preds:
             (local / "predictions").mkdir(exist_ok=True)
             shutil.copy2(preds, local / "predictions" / f"{pred_name}.jsonl")
@@ -154,6 +270,15 @@ def main() -> None:
             repo_type="dataset",
         )
         print(f"[bench] predictions -> predictions/{pred_name}.jsonl")
+    from huggingface_hub import HfApi
+
+    HfApi().upload_file(
+        path_or_fileobj=json.dumps(stats, indent=2).encode(),
+        path_in_repo="bench_stats.json",
+        repo_id=args.repo,
+        repo_type="dataset",
+    )
+    write_card(args.repo, stats, pred_name)
     print(f"[bench] pushed -> https://huggingface.co/datasets/{args.repo}")
 
 
