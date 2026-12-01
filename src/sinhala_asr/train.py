@@ -188,6 +188,27 @@ def _sample(rows: list[dict], n: int, seed: int) -> list[dict]:
     return [rows[i] for i in idx]
 
 
+def _restore_suppress_tokens(generation_config, base_model: str) -> None:
+    """Reinstate Whisper's suppress lists on checkpoints saved without them.
+
+    An empty ``suppress_tokens`` lets the decoder wander into non-speech tokens
+    and repeat them, which shows up as absurd WER rather than a crash.
+    """
+    if getattr(generation_config, "suppress_tokens", None):
+        return
+    try:
+        import json as _json
+
+        from huggingface_hub import hf_hub_download
+
+        path = hf_hub_download(base_model, "generation_config.json")
+        base = _json.loads(Path(path).read_text(encoding="utf-8"))
+        generation_config.suppress_tokens = base.get("suppress_tokens") or []
+        generation_config.begin_suppress_tokens = base.get("begin_suppress_tokens") or []
+    except Exception:
+        return
+
+
 def main(argv: list[str] | None = None) -> None:
     configure_stdio()
     cfg = parse_args(argv)
@@ -327,6 +348,7 @@ def run(cfg: TrainConfig) -> None:
     model.generation_config.return_timestamps = False
     # Keep the pretrained suppress/begin-suppress lists: they block the
     # non-speech tokens that make Whisper fall into repetition loops.
+    _restore_suppress_tokens(model.generation_config, model.config._name_or_path)
 
     # SpecAugment: the one augmentation that is essentially free. Keep it mild
     # for low-resource fine-tuning.
