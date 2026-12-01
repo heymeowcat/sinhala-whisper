@@ -49,6 +49,7 @@ class WhisperDataset(Dataset):
         self.seed = seed
         self.epoch = 0
         self.prefix_ids = _prefix_token_ids(self.tok) if prepend_prefix else []
+        self.eot_id = int(self.tok.convert_tokens_to_ids("<|endoftext|>"))
 
         self.rows: list[dict] = []
         self.labels: list[list[int]] = []
@@ -67,6 +68,11 @@ class WhisperDataset(Dataset):
                 n_empty += 1
                 continue
             ids = self.tok(text, add_special_tokens=False).input_ids
+            # Without the terminator the model is never trained to stop and
+            # hallucinates until the length cap. The tokenizer's own
+            # add_special_tokens path is not used because the prefix is built
+            # explicitly below.
+            ids.append(self.eot_id)
             if len(ids) + len(self.prefix_ids) > max_label_tokens:
                 n_tokens += 1
                 continue
@@ -84,12 +90,6 @@ class WhisperDataset(Dataset):
             print(f"[dataset] kept {len(self.rows)}/{len(rows)}, dropped {self.dropped}")
 
     def set_epoch(self, epoch: int) -> None:
-        self.epoch = epoch
-
-    def __len__(self) -> int:
-        return len(self.rows)
-
-    def set_epoch(self, epoch: int) -> None:
         """Reseed the augmentation for a new epoch.
 
         Without this the per-utterance RNG key ``{seed}:{epoch}:{id}`` never
@@ -98,6 +98,9 @@ class WhisperDataset(Dataset):
         completely useless.
         """
         self.epoch = int(epoch)
+
+    def __len__(self) -> int:
+        return len(self.rows)
 
     def __getitem__(self, idx: int) -> dict[str, Any]:
         row = self.rows[idx]

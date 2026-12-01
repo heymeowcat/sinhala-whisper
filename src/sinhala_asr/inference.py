@@ -128,9 +128,9 @@ class Transcriber:
             feats,
             language=self.language,
             task="transcribe",
-            # Timestamps give generation a stopping point; without them
-            # Whisper can loop on the final token. They are stripped below.
-            return_timestamps=True,
+            # Labels carry <|notimestamps|>, so generation must not be asked
+            # for timestamps; the model emits <|endoftext|> to stop.
+            return_timestamps=False,
             num_beams=self.num_beams,
             # Sinhala tokenises at ~2-3 tokens per word, so 225 tokens is under
             # 30 s of speech. 440 matches what training used as the label cap.

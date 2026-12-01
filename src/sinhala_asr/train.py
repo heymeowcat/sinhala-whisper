@@ -324,12 +324,9 @@ def run(cfg: TrainConfig) -> None:
     model.generation_config.forced_decoder_ids = None
     model.generation_config.language = cfg.language
     model.generation_config.task = cfg.task
-    model.generation_config.suppress_tokens = []
-    model.generation_config.begin_suppress_tokens = []
-    # Timestamp prediction gives generation a stopping point. Without it an
-    # undertrained model loops on the last token instead of emitting EOS,
-    # which inflates eval WER by hundreds of points.
-    model.generation_config.return_timestamps = True
+    model.generation_config.return_timestamps = False
+    # Keep the pretrained suppress/begin-suppress lists: they block the
+    # non-speech tokens that make Whisper fall into repetition loops.
 
     # SpecAugment: the one augmentation that is essentially free. Keep it mild
     # for low-resource fine-tuning.
