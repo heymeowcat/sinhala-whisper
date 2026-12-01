@@ -1,7 +1,8 @@
 # Method
 
 Facts needed to reproduce `SinhalaASR-Bench`. All numbers come from files in
-this repository (`data/manifests/splits.json`, `reports/`).
+this repository (`data/manifests/splits.json`) and from the run outputs
+described under *Reproduce*.
 
 ## Corpus
 

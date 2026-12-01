@@ -7,8 +7,6 @@ tags:
   - whisper
   - automatic-speech-recognition
   - sinhala
-  - ctranslate2
-  - gguf
 datasets:
   - heymeowcat/SinhalaASR-Bench
 metrics:
@@ -73,6 +71,7 @@ pipe = pipeline(
 print(pipe("audio.wav", generate_kwargs={"language": "si", "task": "transcribe"})["text"])
 ```
 
+<!-- BEGIN EXTRA FORMATS -->
 `faster-whisper` (recommended for anything long):
 
 ```python
@@ -88,6 +87,7 @@ print(" ".join(s.text.strip() for s in segments))
 ```bash
 whisper-cli -m ggml-sinhala-{{SIZE}}-q5_0.bin -l si -f audio.wav
 ```
+<!-- END EXTRA FORMATS -->
 
 ## What it does not do
 
@@ -96,7 +96,7 @@ whisper-cli -m ggml-sinhala-{{SIZE}}-q5_0.bin -l si -f audio.wav
 - **No punctuation guarantee.** Sinhala punctuation is inconsistent across
   training sources; output punctuation should be treated as advisory.
 - **Code-switched Sinhala/English is the weak spot.** Real speech mixes
-  English heavily; read-speech WER flatters the model. See the `wild` track.
+  English heavily; read-speech WER flatters the model.
 - **Long audio needs VAD chunking**, not fixed 30 s slices. The CLI does this;
   done badly it manufactures errors that look like model errors.
 - Numbers, dates and names are the dominant error class. See the error

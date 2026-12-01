@@ -128,12 +128,20 @@ def build_training(cfg: dict, final: dict) -> str:
     accum = cfg.get("grad_accum", "—")
     dev_wer = final.get("eval_wer")
     dev_str = f"{dev_wer:.2f}%" if isinstance(dev_wer, (int, float)) else "—"
+    repair = cfg.get("repair_steps")
+    schedule = (
+        f"| Schedule | {epochs} epochs at {lr}, then a {repair:,}-step low-LR tail "
+        f"({cfg.get('repair_lr', '—')}) for end-of-text calibration |\n"
+        if repair
+        else ""
+    )
     return (
         "| | |\n| --- | --- |\n"
         f"| Base | `{cfg.get('model', 'openai/whisper-small')}` |\n"
         f"| Data | OpenSLR-52 (CC-BY-SA-4.0), speaker-disjoint train split |\n"
         f"| Hours | {cfg.get('train_hours', '224.5')} |\n"
         f"| Splits | frozen in `splits.json`, seed {cfg.get('seed', 42)} |\n"
+        f"{schedule}"
         f"| Epochs / LR / batch | {epochs} / {lr} / {bs} x {accum} accum |\n"
         f"| Precision | {cfg.get('precision', 'bf16')} autocast, fp32 master weights |\n"
         f"| Augmentation | speed probability {cfg.get('speed_prob', 0)}, "
@@ -204,11 +212,23 @@ def render_card(
     training: str,
     errors: str,
     hours: float,
+    extra_formats: bool = False,
 ) -> str:
     text = template.replace("{{SIZE}}", size).replace("{{REPO}}", repo)
     text = replace_section(text, "## Results", results)
     text = replace_section(text, "## Training", training)
     text = replace_section(text, "## Error analysis", errors)
+
+    if not extra_formats:
+        # Do not advertise a `-ct2` or GGUF repo that was never built.
+        start = text.find("<!-- BEGIN EXTRA FORMATS -->")
+        end = text.find("<!-- END EXTRA FORMATS -->")
+        if start >= 0 and end > start:
+            replacement = (
+                "Only the `transformers` checkpoint is published for this release; "
+                "no CTranslate2 or GGUF export is provided."
+            )
+            text = text[:start] + replacement + text[end + len("<!-- END EXTRA FORMATS -->") :]
 
     summary = (
         f"Trained on {cfg.get('train_hours', 224.5)} hours of open Sinhala speech. On the "
@@ -305,6 +325,19 @@ def main() -> None:
     if not any(n.endswith(".safetensors") or n == "pytorch_model.bin" for n in staged):
         raise SystemExit(f"no weight file found in {model_dir} (staged: {staged})")
 
+    # Optional quantised exports; the card only advertises what is staged here.
+    extras = []
+    if args.ct2:
+        ct2 = Path(args.ct2)
+        if ct2.exists():
+            shutil.copytree(ct2, out / "ct2", dirs_exist_ok=True)
+            extras.append(f"ct2/ ({human_bytes(sum(f.stat().st_size for f in ct2.rglob('*') if f.is_file()))})")
+    if args.gguf:
+        gguf = Path(args.gguf)
+        if gguf.exists():
+            shutil.copy2(gguf, out / gguf.name)
+            extras.append(f"{gguf.name} ({human_bytes(gguf.stat().st_size)})")
+
     template = (ROOT / "templates" / "model_card.md").read_text(encoding="utf-8")
     err_md = Path(args.error_analysis) if args.error_analysis else None
     if err_md is None and args.predictions:
@@ -335,24 +368,13 @@ def main() -> None:
         training=build_training(cfg, final),
         errors=build_errors(err_md, Path(args.predictions) if args.predictions else None),
         hours=hours,
+        extra_formats=bool(extras),
     )
     (out / "README.md").write_text(card, encoding="utf-8")
 
     licence = ROOT / "LICENSE-WEIGHTS.txt"
     if licence.exists():
         shutil.copy2(licence, out / "LICENSE")
-
-    extras = []
-    if args.ct2:
-        ct2 = Path(args.ct2)
-        if ct2.exists():
-            shutil.copytree(ct2, out / "ct2", dirs_exist_ok=True)
-            extras.append(f"ct2/ ({human_bytes(sum(f.stat().st_size for f in ct2.rglob('*') if f.is_file()))})")
-    if args.gguf:
-        gguf = Path(args.gguf)
-        if gguf.exists():
-            shutil.copy2(gguf, out / gguf.name)
-            extras.append(f"{gguf.name} ({human_bytes(gguf.stat().st_size)})")
 
     total = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
     push_cmd = (
