@@ -89,11 +89,14 @@ def build_results(metrics: dict, n_test: int, hours: float | None) -> str:
             f"| {fmt_ci(m.get('wer_ci95'))} | {m.get('cer', 0):.2f} "
             f"| {m.get('cer_nospace', 0):.2f} | |"
         )
-    rows.append(
-        f"| **all** | {overall.get('n', n_test):,} | {hours_str} "
-        f"| **{overall.get('wer', 0):.2f}** | {fmt_ci(overall.get('wer_ci95'))} "
-        f"| {overall.get('cer', 0):.2f} | {overall.get('cer_nospace', 0):.2f} | headline number |"
-    )
+    # A single-track release does not need an "all" row that repeats the only
+    # row above it; the summary states the headline number.
+    if len(by_source) > 1:
+        rows.append(
+            f"| **all** | {overall.get('n', n_test):,} | {hours_str} "
+            f"| **{overall.get('wer', 0):.2f}** | {fmt_ci(overall.get('wer_ci95'))} "
+            f"| {overall.get('cer', 0):.2f} | {overall.get('cer_nospace', 0):.2f} | headline number |"
+        )
     return (
         "WER with bootstrap 95% confidence intervals, scored with\n"
         "`sinhala_asr.scoring` (the same code for every row in the family).\n\n"
@@ -112,12 +115,9 @@ def build_results(metrics: dict, n_test: int, hours: float | None) -> str:
         f"{overall.get('word_count_mismatch_rate', float('nan')):.1f}% of hypotheses have a different\n"
         f"word count from the reference. WER stays the headline because that is what\n"
         f"published Sinhala results report; CER-ns is the number that says how much\n"
-        f"text is actually wrong. Scored per-utterance rows are in the benchmark\n"
-        f"dataset so anyone can recompute either.\n\n"
-        "For comparison, on their own splits: `SinhaSpeech/whisper-small-sinhala-run11`\n"
-        "reports 16.38% WER, `SPEAK-ASR/whisper-si-exp-10` 12.7%. Those splits are not\n"
-        "public, so the numbers are not comparable to the table above; the point of\n"
-        "publishing this family with a frozen benchmark is to stop having that argument."
+        f"text is actually wrong. Per-utterance hypotheses for this model are\n"
+        f"published as `predictions/whisper-small-sinhala.jsonl` next to the\n"
+        f"references, so anyone can recompute these numbers.\n"
     )
 
 
@@ -135,6 +135,8 @@ def build_training(cfg: dict, final: dict) -> str:
         if repair
         else ""
     )
+    train_loss = final.get("train_loss")
+    loss_row = f"| Final train loss | {train_loss} |\n" if train_loss is not None else ""
     return (
         "| | |\n| --- | --- |\n"
         f"| Base | `{cfg.get('model', 'openai/whisper-small')}` |\n"
@@ -148,7 +150,7 @@ def build_training(cfg: dict, final: dict) -> str:
         f"noise probability {cfg.get('noise_prob', 0)} |\n"
         f"| Label normalisation | `canonical_label` (keeps ZWJ/ZWNJ, geminates) |\n"
         f"| Eval normalisation | `normalize_for_eval` (strips punctuation, lowercases Latin) |\n"
-        f"| Final train loss | {final.get('train_loss', '—')} |\n"
+        f"{loss_row}"
         f"| Dev WER at the end of training | {dev_str} |"
     )
 

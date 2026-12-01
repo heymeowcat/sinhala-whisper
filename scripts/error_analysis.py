@@ -129,8 +129,14 @@ def main() -> None:
         buckets[key] += 1
 
     order = ["0-10%", "10-25%", "25-50%", "50-100%", ">100%", "no reference words"]
+    # Quote utterances long enough for a word error to mean something: a
+    # two-word reference at 200% is usually a segmentation difference, not a
+    # recognition failure, and it swamps the list.
+    candidates = [s for s in scores if s.ref_words >= 6]
+    if len(candidates) < args.worst:
+        candidates = [s for s in scores if s.ref_words]
     worst = sorted(
-        (s for s in scores if s.ref_words),
+        candidates,
         key=lambda s: (s.utt_wer, s.ref_words),
         reverse=True,
     )[: args.worst]

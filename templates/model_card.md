@@ -44,8 +44,9 @@ For comparability with previous work, also on `SinhaSpeech/sinhala-asr-data`
 | --- | ---: | ---: |
 | `stratified_v7` test (15,860 utts) | | |
 
-Reference points: `SinhaSpeech/whisper-small-sinhala-run11` reports 16.38%
-WER on that same v7 test. Zero-shot Whisper is not a usable Sinhala baseline.
+Reference points from other releases are omitted here deliberately: their reported
+numbers come from splits that are not published, so they cannot be compared to
+this table without re-scoring them on it.
 
 Deployment artifacts (same weights, different format):
 
@@ -97,8 +98,10 @@ whisper-cli -m ggml-sinhala-{{SIZE}}-q5_0.bin -l si -f audio.wav
   training sources; output punctuation should be treated as advisory.
 - **Code-switched Sinhala/English is the weak spot.** Real speech mixes
   English heavily; read-speech WER flatters the model.
-- **Long audio needs VAD chunking**, not fixed 30 s slices. The CLI does this;
-  done badly it manufactures errors that look like model errors.
+- **Long audio needs VAD chunking**, not fixed 30 s slices.
+  `sinhala_asr.inference.chunk_long_audio` (the `--chunk-long` evaluator flag
+  uses it) cuts at the quietest frame near each boundary; done badly, chunking
+  manufactures errors that look like model errors.
 - Numbers, dates and names are the dominant error class. See the error
   analysis below.
 

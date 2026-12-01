@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -77,6 +78,12 @@ def main() -> None:
     p.add_argument("--private", action="store_true")
     p.add_argument("--dry-run", action="store_true", help="build locally, do not push")
     p.add_argument("--out", default="data/bench")
+    p.add_argument(
+        "--predictions",
+        default=None,
+        help="predictions.jsonl to publish next to the references (per-utterance hypotheses)",
+    )
+    p.add_argument("--prediction-name", default=None, help="file stem, e.g. whisper-small-sinhala")
     args = p.parse_args()
 
     from datasets import Audio, Dataset, DatasetDict, Features, Value
@@ -122,14 +129,31 @@ def main() -> None:
     }
     print(json.dumps(stats, indent=2))
 
+    preds = Path(args.predictions) if args.predictions else None
+    pred_name = args.prediction_name or (preds.stem if preds else None)
+
     if args.dry_run:
         local = Path(args.out)
         splits.save_to_disk(str(local))
         (local / "bench_stats.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
+        if preds:
+            (local / "predictions").mkdir(exist_ok=True)
+            shutil.copy2(preds, local / "predictions" / f"{pred_name}.jsonl")
+            print(f"[bench] predictions -> predictions/{pred_name}.jsonl")
         print(f"[bench] dry run -> {local}")
         return
 
     splits.push_to_hub(args.repo, private=args.private, max_shard_size="500MB")
+    if preds:
+        from huggingface_hub import HfApi
+
+        HfApi().upload_file(
+            path_or_fileobj=str(preds),
+            path_in_repo=f"predictions/{pred_name}.jsonl",
+            repo_id=args.repo,
+            repo_type="dataset",
+        )
+        print(f"[bench] predictions -> predictions/{pred_name}.jsonl")
     print(f"[bench] pushed -> https://huggingface.co/datasets/{args.repo}")
 
 
