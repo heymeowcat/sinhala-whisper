@@ -1,0 +1,19 @@
+# Exact versions used for the released model (Python 3.12.15).
+# Generated with: python scripts/freeze_env.py
+#
+# Install with: pip install -c constraints.txt -e .
+
+torch==2.11.0+cu128
+torchaudio==2.11.0+cu128
+transformers==5.23.0
+datasets==5.2.0
+accelerate==1.16.0
+jiwer==4.0.0
+soundfile==0.14.0
+librosa==1.0.1
+numpy==2.5.4
+huggingface-hub==2.4.0
+safetensors==0.8.0
+peft==0.21.3
+pyarrow==26.0.1
+tokenizers==0.23.3

@@ -17,6 +17,10 @@ Python 3.10-3.12. A CUDA 12.8 build of torch is expected:
 powershell -ExecutionPolicy Bypass -File scripts/bootstrap.ps1
 ```
 
+The exact versions behind the released weights are pinned in
+[`constraints.txt`](constraints.txt) (Python 3.12.15, torch 2.11.0+cu128,
+transformers 5.23.0); `python scripts/freeze_env.py` regenerates it.
+
 ## Data
 
 OpenSLR-52 is ~14.6 GB of resumable zips; `fetch_slr52.py` downloads and
